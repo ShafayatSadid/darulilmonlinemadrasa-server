@@ -9,13 +9,14 @@ const router = express.Router();
 // GET /courses — সব course
 router.get("/", async (req, res) => {
   try {
-    const { featured } = req.query;
+    const { featured, active } = req.query;
     const query = {};
 
     if (featured === "true") query.featured = true;
+    if (active === "true") query.isActive = true;
 
     const collection = await getCollection("courses");
-    const courses = await collection.find(query).toArray();
+    const courses = await collection.find(query).sort({ createdAt: -1 }).toArray();
 
     res.send(courses);
   } catch (err) {
@@ -24,7 +25,27 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /courses/:id — একটা course
+// GET /courses/slug/:slug — একটি course (slug দিয়ে)
+// এটি ফ্রন্টএন্ডের SEO ফ্রেন্ডলি URL-এর জন্য কাজে লাগবে
+router.get("/slug/:slug", async (req, res) => {
+  try {
+    const { slug } = req.params;
+
+    const collection = await getCollection("courses");
+    const course = await collection.findOne({ slug });
+
+    if (!course) {
+      return res.status(404).send({ message: "Course not found" });
+    }
+
+    res.send(course);
+  } catch (err) {
+    console.error("GET /courses/slug/:slug error:", err);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
+// GET /courses/:id — একটি course (ID দিয়ে)
 router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -48,25 +69,42 @@ router.get("/:id", async (req, res) => {
 });
 
 // POST /courses — নতুন course
-// router.post("/", verifyToken, requireAdmin, async (req, res) => {
-router.post("/",verifyToken, requireAdmin, async (req, res) => {
+router.post("/", verifyToken, requireAdmin, async (req, res) => {
   try {
     const {
       name,
+      slug,
+      aboutCourse,
+      courseOutline,
+      aboutTeacher,
+      teacherProfile,
+      registrationFee,
+      currency,
       duration,
-      description,
       image,
-      syllabus,
       featured,
+      isActive,
     } = req.body;
+
+    // Basic validation
+    if (!name || !slug) {
+      return res.status(400).send({ message: "Name and slug are required" });
+    }
 
     const newCourse = {
       name,
+      slug,
+      aboutCourse: aboutCourse || "",
+      // courseOutline যেন অবশ্যই একটি অ্যারে হয়
+      courseOutline: Array.isArray(courseOutline) ? courseOutline : [],
+      aboutTeacher: aboutTeacher || "",
+      teacherProfile: teacherProfile || "",
+      registrationFee: Number(registrationFee) || 0,
+      currency: currency || "BDT",
       duration: duration || "",
-      description: description || "",
       image: image || "",
-      syllabus: Array.isArray(syllabus) ? syllabus : [],
       featured: Boolean(featured),
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
       createdAt: new Date(),
     };
 
@@ -85,8 +123,7 @@ router.post("/",verifyToken, requireAdmin, async (req, res) => {
 });
 
 // PATCH /courses/:id — update
-// router.patch("/:id", verifyToken, requireAdmin, async (req, res) => {
-router.patch("/:id",verifyToken, requireAdmin, async (req, res) => {
+router.patch("/:id", verifyToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -96,11 +133,17 @@ router.patch("/:id",verifyToken, requireAdmin, async (req, res) => {
 
     const allowed = [
       "name",
+      "slug",
+      "aboutCourse",
+      "courseOutline",
+      "aboutTeacher",
+      "teacherProfile",
+      "registrationFee",
+      "currency",
       "duration",
-      "description",
       "image",
-      "syllabus",
       "featured",
+      "isActive",
     ];
 
     const updateDoc = {};
@@ -108,8 +151,12 @@ router.patch("/:id",verifyToken, requireAdmin, async (req, res) => {
       if (req.body[key] !== undefined) updateDoc[key] = req.body[key];
     }
 
-    if (updateDoc.featured !== undefined) {
-      updateDoc.featured = Boolean(updateDoc.featured);
+    // Type Conversion & Validation
+    if (updateDoc.featured !== undefined) updateDoc.featured = Boolean(updateDoc.featured);
+    if (updateDoc.isActive !== undefined) updateDoc.isActive = Boolean(updateDoc.isActive);
+    if (updateDoc.registrationFee !== undefined) updateDoc.registrationFee = Number(updateDoc.registrationFee);
+    if (updateDoc.courseOutline !== undefined && !Array.isArray(updateDoc.courseOutline)) {
+      return res.status(400).send({ message: "courseOutline must be an array" });
     }
 
     const collection = await getCollection("courses");
@@ -131,8 +178,7 @@ router.patch("/:id",verifyToken, requireAdmin, async (req, res) => {
 });
 
 // DELETE /courses/:id
-// router.delete("/:id", verifyToken, requireAdmin, async (req, res) => {
-router.delete("/:id",verifyToken, requireAdmin, async (req, res) => {
+router.delete("/:id", verifyToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
 
