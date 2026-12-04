@@ -24,7 +24,7 @@ app.use(express.json());
 
 // Health check
 app.get("/", (req, res) => {
-  res.send({ message: "Markazul Lisan server running" });
+  res.send({ message: "Darul Ilm Online Madrasa server running" });
 });
 
 // Routes
