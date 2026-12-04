@@ -17,6 +17,7 @@ const studentsRouter = require("./routes/students");
 const resultsRouter = require("./routes/results");
 const enrollmentsRouter = require("./routes/enrollments");
 const reviewsRouter = require("./routes/reviews");
+const siteStatsRouter = require("./routes/siteStats");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -39,6 +40,7 @@ app.use("/students", studentsRouter);
 app.use("/results", resultsRouter);
 app.use("/enrollments", enrollmentsRouter);
 app.use("/reviews", reviewsRouter);
+app.use("/site-stats", siteStatsRouter);
 
 // Connect DB, তারপর listen
 connectDB()
