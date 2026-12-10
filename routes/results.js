@@ -6,11 +6,17 @@ const { verifyToken, requireAdmin } = require("../middleware/auth");
 
 const router = express.Router();
 
-// GET /results — সব result
+const ALLOWED_STATUS = ["pending", "approved", "rejected"];
+
+// GET /results — সব approved result (Public)
 router.get("/", async (req, res) => {
   try {
     const collection = await getCollection("results");
-    const results = await collection.find({}).toArray();
+    // পাবলিকলি শুধু approved রিভিউগুলো দেখানো হবে
+    const results = await collection
+      .find({ status: "approved" })
+      .sort({ createdAt: -1 })
+      .toArray();
 
     res.send(results);
   } catch (err) {
@@ -42,9 +48,7 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// POST /results — নতুন result
-// router.post("/", verifyToken, requireAdmin, async (req, res) => {
-
+// POST /results — নতুন result (Admin only)
 router.post("/", verifyToken, requireAdmin, async (req, res) => {
   try {
     const { studentName, studentImage, courseName, comment, rating } = req.body;
@@ -60,6 +64,7 @@ router.post("/", verifyToken, requireAdmin, async (req, res) => {
       courseName: courseName || "",
       comment: comment || "",
       rating: ratingNum,
+      status: "pending", // pending, approved, rejected
       createdAt: new Date(),
     };
 
@@ -77,8 +82,39 @@ router.post("/", verifyToken, requireAdmin, async (req, res) => {
   }
 });
 
-// PATCH /results/:id — update
-// router.patch("/:id", verifyToken, requireAdmin, async (req, res) => {
+// PATCH /results/:id/status — approve/reject result (Admin only)
+router.patch("/:id/status", verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({ message: "Invalid id" });
+    }
+
+    if (!status || !ALLOWED_STATUS.includes(status)) {
+      return res.status(400).send({ message: "Invalid status" });
+    }
+
+    const collection = await getCollection("results");
+    const result = await collection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { status } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({ message: "Result not found" });
+    }
+
+    const updated = await collection.findOne({ _id: new ObjectId(id) });
+    res.send({ message: `Result ${status}`, result: updated });
+  } catch (err) {
+    console.error("PATCH /results/:id/status error:", err);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
+// PATCH /results/:id — update (Admin only)
 router.patch("/:id", verifyToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
@@ -120,8 +156,7 @@ router.patch("/:id", verifyToken, requireAdmin, async (req, res) => {
   }
 });
 
-// DELETE /results/:id
-// router.delete("/:id", verifyToken, requireAdmin, async (req, res) => {
+// DELETE /results/:id — delete (Admin only)
 router.delete("/:id", verifyToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
