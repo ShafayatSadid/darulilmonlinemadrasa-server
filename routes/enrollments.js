@@ -27,6 +27,25 @@ router.get("/", verifyToken, requireAdmin, async (req, res) => {
   }
 });
 
+// GET /enrollments/my-courses — লগইন করা স্টুডেন্টের কোর্স (New)
+router.get("/my-courses", verifyToken, async (req, res) => {
+  try {
+    const userId = req.user.id; // Better-Auth JWT থেকে ইউজার আইডি
+    const collection = await getCollection("enrollments");
+    
+    // শুধু verified এনরোলমেন্টগুলো দেখাবে
+    const enrollments = await collection
+      .find({ userId: userId, status: "verified" })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.send(enrollments);
+  } catch (err) {
+    console.error("GET /enrollments/my-courses error:", err);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
 // GET /enrollments/:id — একটা enrollment (Admin only)
 router.get("/:id", verifyToken, requireAdmin, async (req, res) => {
   try {
@@ -63,15 +82,22 @@ router.post("/", async (req, res) => {
       paymentMethod,
       transactionId,
       amount,
+      userId, 
+      paymentType, // 'full' অথবা 'monthly'
     } = req.body;
 
     // Basic validation
-    if (!studentName || !studentEmail || !studentPhone || !courseId || !transactionId) {
+    if (!studentName || !studentEmail || !studentPhone || !courseId) {
       return res.status(400).send({ message: "Missing required fields" });
     }
 
     if (!ObjectId.isValid(courseId)) {
       return res.status(400).send({ message: "Invalid courseId" });
+    }
+
+    // যদি ফুল পেমেন্ট হয়, তবে ট্রানজেকশন আইডি বাধ্যতামূলক
+    if (paymentType === "full" && !transactionId) {
+      return res.status(400).send({ message: "Transaction ID required for full payment" });
     }
 
     if (paymentMethod && !ALLOWED_METHODS.includes(paymentMethod.toLowerCase())) {
@@ -88,15 +114,17 @@ router.post("/", async (req, res) => {
 
     const newEnrollment = {
       enrollmentId,
+      userId: userId || null,
       studentName,
       studentEmail,
       studentPhone,
       country: country || "",
       courseId: new ObjectId(courseId),
       courseName: courseName || "",
-      paymentMethod: paymentMethod ? paymentMethod.toLowerCase() : "bkash",
-      transactionId,
-      amount: Number(amount) || 0,
+      paymentType: paymentType || "full", // 'full' বা 'monthly'
+      paymentMethod: paymentType === "full" ? (paymentMethod ? paymentMethod.toLowerCase() : "bkash") : null,
+      transactionId: paymentType === "full" ? transactionId : null,
+      amount: paymentType === "full" ? (Number(amount) || 0) : 0,
       status: "pending", // pending, verified, rejected
       createdAt: new Date(),
       verifiedAt: null,
@@ -142,7 +170,7 @@ router.patch("/:id/verify", verifyToken, requireAdmin, async (req, res) => {
 
     const updated = await collection.findOne({ _id: new ObjectId(id) });
 
-    // TODO: এখানে Resend Email পাঠানোর লজিক যোগ করবো
+    // TODO: Resend Email পাঠানোর লজিক
     
     res.send({ message: "Payment verified successfully", enrollment: updated });
   } catch (err) {

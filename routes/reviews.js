@@ -153,4 +153,23 @@ router.delete("/:id", verifyToken, requireAdmin, async (req, res) => {
   }
 });
 
+// GET /reviews/my-reviews — লগইন করা স্টুডেন্টের রিভিউ (New)
+router.get("/my-reviews", verifyToken, async (req, res) => {
+  try {
+    const userId = req.user.id; // JWT থেকে ইউজার আইডি
+    const collection = await getCollection("reviews");
+    
+    // শুধু ওই ইউজারের রিভিউগুলো দেখাবে
+    const reviews = await collection
+      .find({ userId: userId })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.send(reviews);
+  } catch (err) {
+    console.error("GET /reviews/my-reviews error:", err);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
 module.exports = router;

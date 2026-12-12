@@ -10,9 +10,6 @@ const { connectDB } = require("./lib/db");
 
 const coursesRouter = require("./routes/courses");
 const teachersRouter = require("./routes/teachers");
-const blogsRouter = require("./routes/blogs");
-const booksRouter = require("./routes/books");
-const dailyContentRouter = require("./routes/dailyContent");
 const studentsRouter = require("./routes/students");
 const resultsRouter = require("./routes/results");
 const enrollmentsRouter = require("./routes/enrollments");
@@ -32,10 +29,7 @@ app.get("/", (req, res) => {
 
 // Routes
 app.use("/courses", coursesRouter);
-app.use("/teachers", teachersRouter);
-app.use("/blogs", blogsRouter);
-app.use("/books", booksRouter);
-app.use("/daily-content", dailyContentRouter);
+app.use("/teachers", teachersRouter);;
 app.use("/students", studentsRouter);
 app.use("/results", resultsRouter);
 app.use("/enrollments", enrollmentsRouter);
